@@ -71,7 +71,8 @@ def test_same_artist_name_and_official_label_cannot_impersonate_channel(index):
 @patch("yt_song_to_instrumental.video_finder.get_channel_videos")
 def test_explicit_request_can_screen_unlabeled_source_only_in_approved_channel(index):
     index.return_value = [{"id": "approved", "title": "Track"}]
-    assert not is_trusted_music_video("approved", "Track", "channel")
+    with patch("yt_song_to_instrumental.video_finder.has_music_video_credits", return_value=False):
+        assert not is_trusted_music_video("approved", "Track", "channel")
     assert is_trusted_music_video("approved", "Track", "channel", requested_source=True)
     assert not is_trusted_music_video("unrelated", "Track", "channel", requested_source=True)
     assert not is_trusted_music_video("approved", "Track", None, requested_source=True)

@@ -15,6 +15,9 @@ from yt_song_to_instrumental.constants import (
     SHORT_DIVERSITY_SAMPLE_COUNT,
     SHORT_DURATION_SECONDS,
     SHORT_SOURCE_TITLE_PART,
+    SHORT_DESCRIPTION_KEY,
+    SHORT_DIRECTOR_CREDIT_PATTERN,
+    SHORT_EDITOR_CREDIT_PATTERN,
     SHORT_STRUCTURE_FPS, SHORT_STRUCTURE_WIDTH, SHORT_STRUCTURE_HEIGHT,
     SHORT_STRUCTURE_MAX_SECONDS, SHORT_STRUCTURE_TIMEOUT_SECONDS,
     SHORT_PROBE_TIMEOUT_SECONDS, SHORT_STRUCTURE_DECODE_THREADS,
@@ -70,6 +73,31 @@ def has_music_video_label(title: str) -> bool:
     return bool(
         _MUSIC_VIDEO_TITLE_PATTERN.search(title)
         and not _AUDIO_INDICATOR_PATTERN.search(title)
+    )
+
+
+def has_music_video_credits(video_id: str) -> bool:
+    """Accept explicit directing AND editing credits, never motion alone.
+
+    Caller must establish approved-channel membership first. This only admits
+    a source to structural screening, not directly to publication. Metadata
+    failures propagate so the caller can preserve retryability.
+    """
+    with yt_dlp.YoutubeDL(dict(SHORT_PUBLIC_TITLE_OPTIONS)) as extractor:
+        info = extractor.extract_info(
+            YOUTUBE_CANONICAL_VIDEO_URL.format(video_id=video_id), download=False
+        )
+    if not info or info.get(SHORT_PUBLIC_TITLE_ID_KEY) != video_id:
+        return False
+    title = info.get(SHORT_PUBLIC_TITLE_KEY)
+    description = info.get(SHORT_DESCRIPTION_KEY)
+    if not isinstance(title, str) or not title.strip() or has_rejected_video_label(title):
+        return False
+    return bool(
+        isinstance(description, str)
+        and not has_rejected_video_label(description)
+        and re.search(SHORT_DIRECTOR_CREDIT_PATTERN, description)
+        and re.search(SHORT_EDITOR_CREDIT_PATTERN, description)
     )
 
 def get_source_video_title(service, video_id: str) -> str | None:

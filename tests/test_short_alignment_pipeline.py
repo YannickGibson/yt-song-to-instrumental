@@ -156,6 +156,7 @@ def test_motion_and_audio_cannot_override_source_rejection(short_case, source_ti
         patch("yt_song_to_instrumental.pipeline.get_source_video_title", return_value=source_title),
         patch("yt_song_to_instrumental.pipeline.is_trusted_music_video", wraps=is_trusted_music_video),
         patch("yt_song_to_instrumental.video_finder.get_channel_videos", return_value=entries),
+        patch("yt_song_to_instrumental.video_finder.has_music_video_credits", return_value=False),
         patch("yt_song_to_instrumental.pipeline.find_and_verify_music_video", return_value=(None, 0.0, None)) as find,
     ):
         _run(ctx, track)
@@ -168,14 +169,18 @@ def test_motion_and_audio_cannot_override_source_rejection(short_case, source_ti
     assert ctx.history.get_existing_upload(track.video_id).youtube_upload_id == "existing-full"
 
 
+@pytest.mark.parametrize("requested", [True, False])
 @pytest.mark.parametrize("passes_structure", [True, False])
-def test_requested_unlabeled_source_still_requires_structure_and_preserves_full_upload(short_case, passes_structure):
+def test_requested_unlabeled_source_still_requires_structure_and_preserves_full_upload(short_case, passes_structure, requested):
     ctx, track, align, render, upload, detect, _ = short_case
+    ctx.force_short = requested
+    ctx.label_config.upload_short = True
     detect.return_value = (passes_structure, 30.0)
     with (
         patch("yt_song_to_instrumental.pipeline.get_source_video_title", return_value="Track"),
         patch("yt_song_to_instrumental.pipeline.is_trusted_music_video", wraps=is_trusted_music_video),
         patch("yt_song_to_instrumental.video_finder.get_channel_videos", return_value=[{"id": track.video_id}]),
+        patch("yt_song_to_instrumental.video_finder.has_music_video_credits", return_value=True),
         patch("yt_song_to_instrumental.pipeline.find_and_verify_music_video", return_value=(None, 0.0, None)),
     ):
         _run(ctx, track)

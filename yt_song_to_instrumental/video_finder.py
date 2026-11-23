@@ -25,7 +25,7 @@ from yt_song_to_instrumental.constants import (
     YOUTUBE_CANONICAL_VIDEO_URL,
 )
 from yt_song_to_instrumental.downloader import download_source_video
-from yt_song_to_instrumental.video_detector import detect_if_music_video, has_music_video_label, has_rejected_video_label
+from yt_song_to_instrumental.video_detector import detect_if_music_video, has_music_video_label, has_rejected_video_label, has_music_video_credits
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ def get_channel_videos(channel_url: str) -> list[dict]:
 
 
 def is_trusted_music_video(video_id: str, title: str, channel_url: str | None, *, requested_source: bool = False) -> bool:
-    """Require approved-channel membership and normally explicit video labeling.
+    """Require approved-channel membership and explicit labeling or video credits.
 
     Names and words such as 'official' alone do not establish who uploaded it.
     Missing channel evidence fails closed, including for a direct release source.
@@ -83,9 +83,14 @@ def is_trusted_music_video(video_id: str, title: str, channel_url: str | None, *
     """
     if not channel_url or not title.strip() or has_rejected_video_label(title):
         return False
-    if not requested_source and not has_music_video_label(title):
+    if not any(entry and entry.get("id") == video_id for entry in get_channel_videos(channel_url)):
         return False
-    return any(entry and entry.get("id") == video_id for entry in get_channel_videos(channel_url))
+    if requested_source or has_music_video_label(title):
+        return True
+    try:
+        return has_music_video_credits(video_id)
+    except Exception as error:
+        raise VideoChannelUnavailable(VIDEO_CHANNEL_RESPONSE_ERROR) from error
 
 
 def search_channel_candidates(

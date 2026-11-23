@@ -290,6 +290,9 @@ SINGLE_GROUP_PREFIX = "single:"
 
 # Conservative Short source validation and title formatting.
 SHORT_SOURCE_TITLE_PART = "snippet"
+SHORT_DESCRIPTION_KEY = "description"
+SHORT_DIRECTOR_CREDIT_PATTERN = r"(?im)^[ \t]*(?:video[ \t]+)?directed[ \t]+by[ \t]*:?[ \t]*[^\s:][^\r\n]*$"
+SHORT_EDITOR_CREDIT_PATTERN = r"(?im)^[ \t]*(?:video[ \t]+)?edited[ \t]+by[ \t]*:?[ \t]*[^\s:][^\r\n]*$"
 SHORT_SOURCE_METADATA_UNAVAILABLE = "source_metadata_unavailable"
 SHORT_SOURCE_TITLE_QUOTA_LOG = "Source title unavailable until API budget resets; deferring Short"
 SHORT_ARTIST_SUFFIX_TEMPLATE = " [{artist}]"
