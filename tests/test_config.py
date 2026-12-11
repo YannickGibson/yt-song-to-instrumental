@@ -72,6 +72,10 @@ class TestSourceParsing:
         s = _parse_source({"url": "https://yt.com/c", "after_date": None})
         assert s.tab == "videos"
 
+    def test_tab_discography(self):
+        s = _parse_source({"url": "https://yt.com/channel/example", "after_date": None, "tab": "discography"})
+        assert s.tab == "discography"
+
     def test_tab_releases(self):
         s = _parse_source({"url": "https://yt.com/c", "after_date": None, "tab": "releases"})
         assert s.tab == "releases"

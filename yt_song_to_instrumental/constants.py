@@ -622,6 +622,18 @@ SOURCE_TYPE_KEY = "_type"
 SOURCE_COLLECTION_TYPES = ("playlist", "multi_video")
 SOURCE_FIRST_INDEX = 0
 SOURCE_EMPTY_COUNT = 0
+SOURCE_TAB_VIDEOS = "videos"
+SOURCE_TAB_RELEASES = "releases"
+SOURCE_TAB_DISCOGRAPHY = "discography"
+SOURCE_TABS = (SOURCE_TAB_VIDEOS, SOURCE_TAB_RELEASES, SOURCE_TAB_DISCOGRAPHY)
+SOURCE_TAB_ERROR = "%s tab must be one of %s, got %r"
+SOURCE_CHANNEL_ID_PATTERN = r"/channel/(UC[A-Za-z0-9_-]{22})(?:[/?#]|$)"
+SOURCE_DISCOGRAPHY_URL_ERROR = "Discography sources require a /channel/<id> URL: %s"
+SOURCE_DISCOGRAPHY_FAILED_LOG = "Discography lookup failed for %s: %s"
+SOURCE_DISCOGRAPHY_RELEASE_FAILED_LOG = "Discography release lookup failed for %s: %s"
+SOURCE_DISCOGRAPHY_SECTIONS = ("albums", "singles")
+SOURCE_WATCH_URL = "https://www.youtube.com/watch?v=%s"
+SOURCE_YEAR_LENGTH = 4
 SOURCE_DEFERRED_LOG = "Queue refreshed; deferring source %s to admit higher-priority work"
 RECENT_UPLOAD_LOG = "Recent release %s: uploading without backlog pacing"
 SOURCE_MEMBERSHIP_SCHEMA = """
@@ -649,6 +661,7 @@ SHORT_PUBLIC_TITLE_FAILED_LOG = "Public source title unavailable; keeping Short 
 # Conservative song identity: preserve internal punctuation and version labels.
 SONG_IDENTITY_UNICODE_FORM = "NFKC"
 SONG_IDENTITY_EDGE_PUNCTUATION = " .!?,;:…"
+SONG_FEATURED_CREDIT_PATTERN = r"(?i)\s*[\(\[]\s*(?:feat|ft|featuring|with)\b\.?[^\)\]]*[\)\]]\s*$"
 HISTORY_SONG_UPLOAD_QUERY = (
     "SELECT d.video_id, d.title, d.artist FROM uploads u "
     "JOIN downloads d ON d.video_id=u.video_id "

@@ -9,6 +9,8 @@ from pydantic import Field
 from pydantic_settings import BaseSettings
 
 from yt_song_to_instrumental.constants import (
+    SOURCE_TAB_ERROR,
+    SOURCE_TABS,
     AFTER_DATE_PATTERN,
     DEFAULT_RECENT_UPLOAD_WINDOW_DAYS,
     RECENT_UPLOAD_WINDOW_KEY,
@@ -77,8 +79,8 @@ def _parse_source(raw: dict, default_tab: str = "videos") -> Source:
     raw_tab = raw.get("tab")
     if raw_tab is None:
         tab = default_tab
-    elif not isinstance(raw_tab, str) or raw_tab.strip().lower() not in ("videos", "releases"):
-        raise ValueError(f"source tab must be 'videos' or 'releases', got {raw_tab!r} for url {url!r}")
+    elif not isinstance(raw_tab, str) or raw_tab.strip().lower() not in SOURCE_TABS:
+        raise ValueError(SOURCE_TAB_ERROR % ("source", SOURCE_TABS, raw_tab) + f" for url {url!r}")
     else:
         tab = raw_tab.strip().lower()
 
@@ -196,8 +198,8 @@ class LabelConfig:
         )
         self.create_playlists_for_collaborators: bool = data["create_playlists_for_collaborators"]
         raw_tab = data.get("tab", "videos")
-        if not isinstance(raw_tab, str) or raw_tab.strip().lower() not in ("videos", "releases"):
-            raise ValueError(f"label tab must be 'videos' or 'releases', got {raw_tab!r}")
+        if not isinstance(raw_tab, str) or raw_tab.strip().lower() not in SOURCE_TABS:
+            raise ValueError(SOURCE_TAB_ERROR % ("label", SOURCE_TABS, raw_tab))
         self.tab: str = raw_tab.strip().lower()
         self.sources: list[Source] = [_parse_source(s, default_tab=self.tab) for s in data["sources"]]
         # Optional. Lets a label pin the separation backend without setting

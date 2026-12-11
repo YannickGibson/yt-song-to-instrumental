@@ -92,6 +92,8 @@ tab: videos
 
 # Source channels to scan. Each entry: a YouTube or YouTube Music channel URL,
 # an after_date (YYYYMMDD), an optional tab ("videos" or "releases"), optionally
+# tab: discography to read an auto-generated artist channel (/channel/<id> URL)
+# through its music discography when it has no Videos or Releases tab, optionally
 # preserve_original_video_title: true to preserve the raw video title, optionally
 # create_album_playlists: false to disable album playlist creation (defaults to true),
 # video_channel_url restricts Shorts to that approved channel's Videos tab.

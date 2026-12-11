@@ -1,4 +1,5 @@
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,12 +12,26 @@ from yt_song_to_instrumental.constants import (
     SOURCE_ENTRIES_KEY,
     SOURCE_TYPE_KEY,
     SOURCE_COLLECTION_TYPES,
+    SOURCE_CHANNEL_ID_PATTERN,
+    SOURCE_DISCOGRAPHY_FAILED_LOG,
+    SOURCE_DISCOGRAPHY_URL_ERROR,
+    SOURCE_TAB_DISCOGRAPHY,
+    SOURCE_TAB_RELEASES,
+    SOURCE_TAB_VIDEOS,
+    SOURCE_TABS,
+    SOURCE_WATCH_URL,
+    SOURCE_YEAR_LENGTH,
     YTDLP_RETRIES,
 )
 from yt_song_to_instrumental.history import HistoryDB
-from yt_song_to_instrumental.song_identity import normalize_song_identity
+from yt_song_to_instrumental.song_identity import normalize_release_identity, normalize_song_identity
 from yt_song_to_instrumental.metadata import strip_title_parentheticals, strip_topic_suffix, version_priority
-from yt_song_to_instrumental.music_metadata import lookup_album_index, lookup_track, lookup_video_date
+from yt_song_to_instrumental.music_metadata import (
+    list_discography_tracks,
+    lookup_album_index,
+    lookup_track,
+    lookup_video_date,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -157,12 +172,52 @@ def _entry_passes_after_date(entry: dict, after_date: str | None) -> bool:
     return upload_date >= after_date
 
 
+def _enumerate_discography(url: str, after_date: str | None, strict: bool) -> list[dict]:
+    """Enumerate an auto-generated artist channel through its music discography.
+
+    Such channels have no Videos or Releases tab. Entries carry the artist name
+    as `_source_channel`, so tracks already published from another source of
+    the same artist are recognized as duplicates downstream.
+    """
+    match = re.search(SOURCE_CHANNEL_ID_PATTERN, url)
+    if match is None:
+        if strict:
+            raise ValueError(SOURCE_DISCOGRAPHY_URL_ERROR % url)
+        logger.warning(SOURCE_DISCOGRAPHY_URL_ERROR, url)
+        return []
+    channel_id = match.group(1)
+    min_year = after_date[:SOURCE_YEAR_LENGTH] if after_date else None
+    try:
+        artist_name, tracks = list_discography_tracks(channel_id, min_year)
+    except Exception as e:
+        if strict:
+            raise
+        logger.warning(SOURCE_DISCOGRAPHY_FAILED_LOG, url, e)
+        return []
+    source_channel = strip_topic_suffix(artist_name)
+    entries: list[dict] = []
+    for track in tracks:
+        entry = {
+            SOURCE_ENTRY_ID: track["id"],
+            "title": track["title"],
+            "url": SOURCE_WATCH_URL % track["id"],
+            "_source_channel_id": channel_id,
+        }
+        if track["album"]:
+            entry["_album_title"] = track["album"]
+        if source_channel:
+            entry["_source_channel"] = source_channel
+        entries.append(entry)
+    return entries
+
+
 def enumerate_videos(url: str, after_date: str | None = None, tab: str = "videos", *, strict: bool = False) -> list[dict]:
     """Return flat yt_dlp entries representing the videos this URL implies.
 
     - Single video URL → one entry.
     - Playlist URL → the playlist's entries.
     - Channel handle (tabbed) → entries from the specified tab (videos or releases).
+    - Channel URL with tab="discography" → tracks from the music discography.
 
     Each returned entry is stamped with `_source_channel` (str), the top-level
     channel/uploader/title from yt-dlp — used downstream as the primary-artist
@@ -171,10 +226,12 @@ def enumerate_videos(url: str, after_date: str | None = None, tab: str = "videos
     Applies a client-side after_date filter as a safety net when yt-dlp surfaces
     upload_date in flat mode.
     """
-    tab_name = (tab or "videos").strip().lower()
-    if tab_name not in ("videos", "releases"):
-        tab_name = "videos"
-    target_tab_suffix = _RELEASES_TAB_SUFFIX if tab_name == "releases" else _VIDEOS_TAB_SUFFIX
+    tab_name = (tab or SOURCE_TAB_VIDEOS).strip().lower()
+    if tab_name not in SOURCE_TABS:
+        tab_name = SOURCE_TAB_VIDEOS
+    if tab_name == SOURCE_TAB_DISCOGRAPHY:
+        return _enumerate_discography(url, after_date, strict)
+    target_tab_suffix = _RELEASES_TAB_SUFFIX if tab_name == SOURCE_TAB_RELEASES else _VIDEOS_TAB_SUFFIX
 
     if tab_name == "releases":
         if url.endswith("/videos"):
@@ -380,14 +437,14 @@ def download_tracks(
 
     entries = [entry for entry in entries if not history.is_downloaded(entry.get(SOURCE_ENTRY_ID))]
     uploaded_songs = {
-        (normalize_song_identity(track.artist), normalize_song_identity(track.title))
+        (normalize_song_identity(track.artist), normalize_release_identity(track.title))
         for track in history.get_all_downloads()
         if track.artist and track.title and history.get_existing_upload(track.video_id) is not None
     }
     entries = [entry for entry in entries if not (
         entry.get("_source_channel") and entry.get("title")
         and (normalize_song_identity(entry["_source_channel"]),
-             normalize_song_identity(entry["title"])) in uploaded_songs
+             normalize_release_identity(entry["title"])) in uploaded_songs
     )]
     if not entries:
         return []

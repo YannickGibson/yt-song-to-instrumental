@@ -15,6 +15,7 @@ from yt_song_to_instrumental.config import (
     load_label_config,
 )
 from yt_song_to_instrumental.constants import (
+    SOURCE_TABS,
     AVAILABLE_MODELS,
     DEFAULT_MODEL,
     SOURCE_SINGLE_QUEUE_COUNT,
@@ -183,7 +184,7 @@ def main() -> None:
     parser.add_argument("--cleanup-uploaded", action="store_true", help="Sweep on-disk artifacts for every track already in the uploads table, then exit. Use to reclaim disk after enabling cleanup on an existing install.")
     parser.add_argument("--trim-silence", action="store_true", default=None, help="Trim vocals-only silence from start/end of instrumentals")
     parser.add_argument("--no-trim-silence", action="store_true", help="Do not trim silence even if enabled in config")
-    parser.add_argument("--tab", choices=["videos", "releases"], default=None, help="YouTube channel tab to scan (videos or releases). Default: videos")
+    parser.add_argument("--tab", choices=list(SOURCE_TABS), default=None, help="Source tab to scan (videos, releases or discography). Default: videos")
     parser.add_argument("--preserve-original-video-title", "--is-uploader", dest="preserve_original_video_title", action="store_true", help="Preserve original video title without applying label template formatting")
     parser.add_argument("--shorts-only", action="store_true", help="Process and upload YouTube Shorts only (skip long-form video rendering/uploading)")
     parser.add_argument("--upload-short", action="store_true", help="Force Shorts upload for all processed tracks in this run")

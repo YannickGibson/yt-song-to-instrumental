@@ -320,3 +320,83 @@ class TestDownloadTracks:
             results = download_tracks("https://youtube.com/watch?v=bad", db, tmp_path)
 
         assert len(results) == 0
+
+
+class TestDiscographySource:
+    CHANNEL = "UC" + "x" * 22
+    URL = f"https://www.youtube.com/channel/{CHANNEL}"
+
+    def test_entries_carry_artist_album_and_watch_url(self):
+        tracks = [{"id": "vid00000001", "title": "First", "album": "Example Release"},
+                  {"id": "vid00000002", "title": "Second", "album": ""}]
+        with patch("yt_song_to_instrumental.downloader.list_discography_tracks",
+                   return_value=("Example Artist - Topic", tracks)) as lookup:
+            result = enumerate_videos(self.URL, after_date="20240101", tab="discography", strict=True)
+        lookup.assert_called_once_with(self.CHANNEL, "2024")
+        assert [entry["id"] for entry in result] == ["vid00000001", "vid00000002"]
+        assert result[0]["url"] == "https://www.youtube.com/watch?v=vid00000001"
+        assert result[0]["_album_title"] == "Example Release"
+        assert "_album_title" not in result[1]
+        assert all(entry["_source_channel"] == "Example Artist" for entry in result)
+        assert all(entry["_source_channel_id"] == self.CHANNEL for entry in result)
+
+    def test_does_not_use_tab_extraction(self):
+        with patch("yt_song_to_instrumental.downloader.list_discography_tracks", return_value=("Artist", [])), \
+             patch("yt_song_to_instrumental.downloader.yt_dlp.YoutubeDL") as ydl:
+            assert enumerate_videos(self.URL, tab="discography") == []
+        ydl.assert_not_called()
+
+    def test_strict_scan_reports_lookup_failure(self):
+        with patch("yt_song_to_instrumental.downloader.list_discography_tracks", side_effect=RuntimeError("offline")):
+            assert enumerate_videos(self.URL, tab="discography") == []
+            try:
+                enumerate_videos(self.URL, tab="discography", strict=True)
+            except RuntimeError:
+                failed = True
+            else:
+                failed = False
+            assert failed
+
+    def test_requires_channel_id_url(self):
+        with patch("yt_song_to_instrumental.downloader.list_discography_tracks") as lookup:
+            assert enumerate_videos("https://yt.com/@example", tab="discography") == []
+            try:
+                enumerate_videos("https://yt.com/@example", tab="discography", strict=True)
+            except ValueError:
+                failed = True
+            else:
+                failed = False
+            assert failed
+        lookup.assert_not_called()
+
+    def test_track_already_uploaded_from_another_source_is_not_downloaded(self, tmp_path):
+        db = HistoryDB(tmp_path / "history.db")
+        db.record_download(video_id="oldsource01", url="https://yt.com/watch?v=oldsource01", title="First",
+                           artist="Example Artist", album="", channel_name="Example Artist", channel_url="",
+                           audio_path="a.wav", thumbnail_path="a.webp")
+        db.record_upload("oldsource01", "model", "upload00001", "public")
+        entries = [{"id": "vid00000001", "title": "first", "url": "https://www.youtube.com/watch?v=vid00000001",
+                    "_source_channel": "Example Artist", "_source_channel_id": self.CHANNEL}]
+        with patch("yt_song_to_instrumental.downloader.yt_dlp.YoutubeDL") as ydl:
+            assert download_tracks(self.URL, db, tmp_path, tab="discography", entries=entries) == []
+        ydl.assert_not_called()
+        db.close()
+
+    def test_featured_credit_difference_is_the_same_recording_but_versions_are_not(self, tmp_path):
+        db = HistoryDB(tmp_path / "history.db")
+        db.record_download(video_id="oldsource01", url="https://yt.com/watch?v=oldsource01",
+                           title="First (feat. Guest)", artist="Example Artist", album="",
+                           channel_name="Example Artist", channel_url="", audio_path="a.wav", thumbnail_path="a.webp")
+        db.record_upload("oldsource01", "model", "upload00001", "public")
+        same = [{"id": "vid00000001", "title": "First", "url": "https://www.youtube.com/watch?v=vid00000001",
+                 "_source_channel": "Example Artist"}]
+        remix = [{"id": "vid00000002", "title": "First (Remix)", "url": "https://www.youtube.com/watch?v=vid00000002",
+                  "_source_channel": "Example Artist"}]
+        instance = MagicMock()
+        instance.__enter__.return_value.extract_info.return_value = None
+        with patch("yt_song_to_instrumental.downloader.yt_dlp.YoutubeDL", return_value=instance) as ydl:
+            assert download_tracks(self.URL, db, tmp_path, entries=same) == []
+            ydl.assert_not_called()
+            download_tracks(self.URL, db, tmp_path, entries=remix)
+            ydl.assert_called()
+        db.close()

@@ -4,6 +4,11 @@ from dataclasses import dataclass
 
 from ytmusicapi import YTMusic
 
+from yt_song_to_instrumental.constants import (
+    SOURCE_DISCOGRAPHY_RELEASE_FAILED_LOG,
+    SOURCE_DISCOGRAPHY_SECTIONS,
+)
+
 logger = logging.getLogger(__name__)
 
 _ytmusic: YTMusic | None = None
@@ -131,6 +136,51 @@ def lookup_album_index(channel_id: str) -> AlbumIndex:
             if title and title not in title_to_album:
                 title_to_album[title] = album_name
     return AlbumIndex(title_to_album, album_sizes)
+
+
+def list_discography_tracks(channel_id: str, min_year: str | None = None) -> tuple[str, list[dict]]:
+    """Return the artist name and every track in a YT Music artist's discography.
+
+    Auto-generated artist channels expose no enumerable Videos or Releases
+    tab, so their catalog is only reachable through the music discography.
+    Releases older than `min_year` are skipped before any per-release lookup.
+    The initial artist lookup raises on failure so callers can tell a failed
+    scan from an empty catalog; a single unreadable release is skipped and is
+    retried by the next scan.
+    """
+    yt = _get_client()
+    artist = yt.get_artist(channel_id)
+    artist_name = artist.get("name") or ""
+    tracks: list[dict] = []
+    seen: set[str] = set()
+    for section_name in SOURCE_DISCOGRAPHY_SECTIONS:
+        section = artist.get(section_name) or {}
+        releases = section.get("results") or []
+        browse_id = section.get("browseId")
+        params = section.get("params")
+        if browse_id and params:
+            releases = yt.get_artist_albums(browse_id, params, limit=None)
+        for release in releases:
+            release_id = release.get("browseId")
+            release_title = release.get("title") or ""
+            year = str(release.get("year") or "")
+            if not release_id:
+                continue
+            if min_year and year.isdigit() and year < min_year:
+                continue
+            try:
+                release_data = yt.get_album(release_id)
+            except Exception as e:
+                logger.warning(SOURCE_DISCOGRAPHY_RELEASE_FAILED_LOG, release_id, e)
+                continue
+            for track in release_data.get("tracks") or []:
+                video_id = track.get("videoId")
+                title = track.get("title")
+                if not video_id or not title or video_id in seen:
+                    continue
+                seen.add(video_id)
+                tracks.append({"id": video_id, "title": title, "album": release_title})
+    return artist_name, tracks
 
 
 def lookup_video_date(video_id: str) -> str | None:
