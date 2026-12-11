@@ -189,6 +189,10 @@ TOPIC_SUFFIX_PATTERN = r"\s*[\-–—]\s*topic$"
 # lookahead preserves "(feat. X)" / "(ft. X)" segments because those are credit
 # annotations that the collaborator-playlist extractor still needs.
 TITLE_PARENTHETICAL_PATTERN = r"\s*\((?!\s*(?:feat\.?|ft\.?)\b)[^)]*\)\s*"
+TITLE_GENERIC_MARKER_PATTERN = r"(?i)^(?:\W|official|audio|video|visuali[sz]er|lyrics?|music)+$"
+TITLE_BRACKET_MARKER_PATTERN = r"(?i)\s*\[[^\]]*(?:official|audio|video|visuali[sz]er|lyrics?)[^\]]*\]\s*"
+TITLE_UPLOADER_SEPARATOR_PATTERN = r"\s+[\-–—]\s+"
+TITLE_GENERIC_REJECTED_LOG = "Ignoring generic catalog title %r for %s; using the video title"
 
 # YouTube Shorts constants
 SHORT_DURATION_SECONDS = 20.0

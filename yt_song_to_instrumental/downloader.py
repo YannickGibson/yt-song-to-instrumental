@@ -21,6 +21,10 @@ from yt_song_to_instrumental.constants import (
     SOURCE_TABS,
     SOURCE_WATCH_URL,
     SOURCE_YEAR_LENGTH,
+    TITLE_BRACKET_MARKER_PATTERN,
+    TITLE_GENERIC_MARKER_PATTERN,
+    TITLE_GENERIC_REJECTED_LOG,
+    TITLE_UPLOADER_SEPARATOR_PATTERN,
     YTDLP_RETRIES,
 )
 from yt_song_to_instrumental.history import HistoryDB
@@ -65,6 +69,29 @@ def _best_thumbnail_url(info: dict) -> str:
     return best.get("url", "")
 
 
+def _video_title_without_markers(info: dict) -> str:
+    """Raw video title without version markers or a leading uploader credit."""
+    raw = re.sub(TITLE_BRACKET_MARKER_PATTERN, " ", info.get("title") or "").strip()
+    raw = strip_title_parentheticals(raw) or raw
+    uploader = strip_topic_suffix(info.get("channel") or info.get("uploader") or "")
+    parts = re.split(TITLE_UPLOADER_SEPARATOR_PATTERN, raw, maxsplit=1)
+    if uploader and len(parts) == 2 and parts[0].strip().casefold() == uploader.casefold():
+        return parts[1].strip()
+    return raw
+
+
+def _catalog_title_is_generic(catalog_title: str, info: dict) -> bool:
+    """Detect a catalog title that is only a version marker of the video.
+
+    Catalog metadata for a freshly published video can briefly report the
+    marker (for example the word before "Visualizer") instead of the song. A
+    song whose real name is such a word still matches its own video title.
+    """
+    if not re.match(TITLE_GENERIC_MARKER_PATTERN, catalog_title):
+        return False
+    return normalize_song_identity(_video_title_without_markers(info)) != normalize_song_identity(catalog_title)
+
+
 def _resolve_metadata(info: dict, ytmusic) -> dict:
     """Combine yt-dlp info with YTMusic data using the source priority chain.
 
@@ -73,7 +100,10 @@ def _resolve_metadata(info: dict, ytmusic) -> dict:
     is enforced in lookup_track), because it carries the full collaborator list
     that yt-dlp's `artist` field omits for many music-channel uploads.
     """
-    if ytmusic is not None and ytmusic.title:
+    if ytmusic is not None and ytmusic.title and _catalog_title_is_generic(ytmusic.title, info):
+        logger.warning(TITLE_GENERIC_REJECTED_LOG, ytmusic.title, info.get("id"))
+        title = info.get("track") or _video_title_without_markers(info) or "Unknown"
+    elif ytmusic is not None and ytmusic.title:
         title = ytmusic.title
     elif info.get("track"):
         title = info["track"]

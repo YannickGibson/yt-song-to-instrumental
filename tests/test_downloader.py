@@ -400,3 +400,26 @@ class TestDiscographySource:
             download_tracks(self.URL, db, tmp_path, entries=remix)
             ydl.assert_called()
         db.close()
+
+
+class TestGenericCatalogTitle:
+    def _resolve(self, video_title, catalog_title, channel="Example Artist"):
+        from yt_song_to_instrumental.downloader import _resolve_metadata
+        from yt_song_to_instrumental.music_metadata import TrackMetadata
+        info = {"id": "vid00000001", "title": video_title, "channel": channel}
+        return _resolve_metadata(info, TrackMetadata(title=catalog_title, artists=["Example Artist"], album=""))
+
+    def test_marker_only_catalog_title_falls_back_to_video_title(self):
+        meta = self._resolve("EXAMPLE ARTIST - Night Drive (Official Visualizer)", "Official")
+        assert meta["title"] == "Night Drive"
+
+    def test_bracketed_marker_and_feature_credit(self):
+        meta = self._resolve("Example Artist - Night Drive (feat. Guest) [Official Visualizer]", "Official")
+        assert meta["title"] == "Night Drive (feat. Guest)"
+
+    def test_song_really_named_like_a_marker_is_kept(self):
+        assert self._resolve("Official", "Official", "Example Artist - Topic")["title"] == "Official"
+        assert self._resolve("Example Artist - Audio (Official Video)", "Audio")["title"] == "Audio"
+
+    def test_normal_catalog_title_is_still_authoritative(self):
+        assert self._resolve("Example Artist - Night Drive (Official Video)", "Night Drive")["title"] == "Night Drive"
